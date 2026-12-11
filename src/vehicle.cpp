@@ -7,7 +7,8 @@
 #include <csignal>
 #include <atomic>
 #include <unistd.h>
-#include "vehicle.hpp"
+#include <random>
+#include "vehicle_simulation.hpp"
 
 std::atomic<bool> running{true};
 
@@ -81,65 +82,14 @@ int main()
 
     std::cout << "=== Virtual Car Simulator ===" << std::endl;
 
-    // Initial vehicle telemetry state
-    CarStatus carStatus = {800.0, 0.0, 20.0};
+    std::random_device randomDevice;
+    VehicleSimulation simulation = create_vehicle_simulation(
+        std::chrono::steady_clock::now(), randomDevice());
 
-    // Initial state machine state: starting at idle
-    CarState carState = CarState::IDLE;
-    int counter = 0;
-
-    // Main vehicle physics loop
     while (running)
     {
-        counter++;
-
-        switch (carState)
-        {
-        case CarState::IDLE:
-            // Natural engine vibration at idle (around 800-822 RPM)
-            carStatus.rpm = 800.0 + (counter % 23);
-            carStatus.speed = 0.0;
-
-            // Transition to accelerating after 25 ticks (approx 2.5 seconds)
-            if (counter % 25 == 0)
-            {
-                carState = CarState::ACCELERATING;
-            }
-            break;
-
-        case CarState::ACCELERATING:
-            // Non-linear acceleration dynamic using non-matching modulo factors
-            carStatus.rpm += 8.0 * (counter % 15) + 10.0;
-            carStatus.speed += 0.7 * (counter % 7) + 0.5;
-            carStatus.coolantTemp += 0.2;
-
-            // Engine thermostat regulation: cap coolant temperature at 90 C
-            if (carStatus.coolantTemp > 90.0)
-            {
-                carStatus.coolantTemp = 90.0;
-            }
-
-            // Redline limit: trigger deceleration when exceeding 4200 RPM
-            if (carStatus.rpm > 4200.0)
-            {
-                carState = CarState::DECELERATING;
-            }
-            break;
-
-        case CarState::DECELERATING:
-            // Deceleration physics: asymmetric braking rate
-            carStatus.rpm -= 25.0 * (counter % 11) + 20.0;
-            carStatus.speed -= 0.8 * (counter % 5) + 0.5;
-
-            // Stop condition: when wheels stop or engine reaches idle, settle to IDLE
-            if (carStatus.rpm <= 800.0 || carStatus.speed <= 0.0)
-            {
-                carStatus.rpm = 800.0;
-                carStatus.speed = 0.0;
-                carState = CarState::IDLE;
-            }
-            break;
-        }
+        update_vehicle_simulation(simulation, std::chrono::steady_clock::now());
+        const CarStatus& carStatus = simulation.carStatus;
 
         // Encode and send telemetry for each sensor in the list
         for (PID_standart sensor : sensors)

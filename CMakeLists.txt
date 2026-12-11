@@ -16,7 +16,7 @@ find_library(MOSQUITTO_LIB mosquitto REQUIRED)
 find_library(SQLITE_LIB sqlite3 REQUIRED)
 
 # Vehicle simulation executable
-add_executable(car src/vehicle.cpp)
+add_executable(car src/vehicle.cpp src/vehicle_simulation.cpp)
 
 # Telemetry gateway executable
 add_executable(gateway
@@ -57,6 +57,10 @@ add_test(NAME TestConfig COMMAND test_config)
 add_executable(test_rules tests/test_rules.cpp src/rules.cpp)
 target_include_directories(test_rules PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME TestRules COMMAND test_rules)
+
+# Vehicle simulation test executable
+add_executable(test_vehicle tests/test_vehicle.cpp src/vehicle_simulation.cpp)
+add_test(NAME TestVehicle COMMAND test_vehicle)
 
 # ThreadSafeQueue test executable
 add_executable(test_queue tests/test_queue.cpp src/thread_safe_queue.cpp)
