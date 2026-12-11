@@ -17,11 +17,11 @@ struct VehicleSimulation
     // Sample the duration and any speed change once, when entering a state.
     std::mt19937 generator;
     std::uniform_int_distribution<int> idleDurationRange{2, 5};
-    std::uniform_int_distribution<int> accelerationDurationRange{12, 20};
-    std::uniform_int_distribution<int> cruisingDurationRange{5, 12};
-    std::uniform_int_distribution<int> decelerationDurationRange{8, 15};
-    std::uniform_int_distribution<int> speedChangeRange{10, 30};
-    std::bernoulli_distribution chooseDeceleration{0.5};
+    std::uniform_int_distribution<int> accelerationDurationRange{6, 10};
+    std::uniform_int_distribution<int> cruisingDurationRange{2, 5};
+    std::uniform_int_distribution<int> decelerationDurationRange{3, 8};
+    std::uniform_int_distribution<int> speedChangeRange{20, 50};
+    std::bernoulli_distribution chooseDeceleration{0.4};
     std::bernoulli_distribution chooseHighLoad{0.2};
 };
 
