@@ -14,6 +14,7 @@ struct CarStatus
 enum class CarState
 {
     IDLE,
+    CRUISING,
     ACCELERATING,
     DECELERATING
 };
