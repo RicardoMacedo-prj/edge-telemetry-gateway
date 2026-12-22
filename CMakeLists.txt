@@ -48,6 +48,12 @@ target_include_directories(test_storage PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(test_storage PRIVATE ${SQLITE_LIB})
 add_test(NAME TestStorage COMMAND test_storage)
 
+# MQTT telemetry acknowledgement and reconnect test
+add_executable(test_mqtt_client tests/test_mqtt_client.cpp src/mqtt_client.cpp src/storage.cpp)
+target_link_libraries(test_mqtt_client PRIVATE ${MOSQUITTO_LIB} ${SQLITE_LIB})
+add_test(NAME TestMqttClient COMMAND test_mqtt_client)
+set_tests_properties(TestMqttClient PROPERTIES TIMEOUT 10)
+
 # Gateway config test executable
 add_executable(test_config tests/test_config.cpp src/gatewayConfig.cpp)
 target_include_directories(test_config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

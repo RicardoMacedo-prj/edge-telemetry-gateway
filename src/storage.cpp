@@ -4,6 +4,7 @@
 #include <sstream>
 #include <string>
 #include <sqlite3.h>
+#include <algorithm>
 
 static sqlite3* db = nullptr;
 
@@ -166,20 +167,21 @@ void read_telemetry_csv()
 }
 
 /**
- * @brief Retrieves a batch of up to max_chunk_size records from the database to prepare an MQTT batch.
+ * @brief Reads the oldest telemetry records up to the batch size limit.
  */
 DataToPublish get_data_to_publish(int max_chunk_size)
 {
     init_storage();
 
     DataToPublish result;
-    int counter = 0;
+    int first_id = 0;
+    int last_id = 0;
 
     const char* sql =
         "SELECT id, timestamp, rpm, speed, coolant_temp "
         "FROM telemetry "
         "ORDER BY id ASC "
-        "LIMIT ?;";
+        "LIMIT ?";
 
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
@@ -199,41 +201,47 @@ DataToPublish get_data_to_publish(int max_chunk_size)
         record.rpm = sqlite3_column_double(stmt, 2);
         record.speed = sqlite3_column_double(stmt, 3);
         record.coolantTemp = sqlite3_column_double(stmt, 4);
-        counter++;
 
         result.data.push_back(record);
     }
 
+    if (!result.data.empty())
+    {
+        // Take the deletion bounds from the records selected for this batch.
+        result.first_id = result.data.front().id;
+        result.last_id = result.data.back().id;
+    }
+
     sqlite3_finalize(stmt);
-    result.counter = counter;
     return result;
 }
 
 /**
- * @brief Deletes successfully transmitted records from the database table.
+ * @brief Deletes any remaining rows within the acknowledged batch's inclusive ID range.
  */
-void remove_sent_data(int counter)
+bool remove_sent_data(int first_id, int last_id)
 {
     init_storage();
 
     const char* sql =
     "DELETE FROM telemetry "
-    "WHERE id IN ("
-    "    SELECT id FROM telemetry "
-    "    ORDER BY id ASC "
-    "    LIMIT ?"
-    ");";
+    "WHERE id BETWEEN ? AND ? ";
 
     sqlite3_stmt* stmt = nullptr;
+
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
     {
         std::cerr << "[Storage] Prepare error: " << sqlite3_errmsg(db) << std::endl;
-        return;
+        return false;
     }
 
-    sqlite3_bind_int(stmt, 1, counter);
-    sqlite3_step(stmt);
+    sqlite3_bind_int(stmt, 1, first_id);
+    sqlite3_bind_int(stmt, 2, last_id);
+
+    const int rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
+
+    return rc == SQLITE_DONE;
 }
 
 /**
