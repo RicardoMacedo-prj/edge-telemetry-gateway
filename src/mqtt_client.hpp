@@ -10,7 +10,7 @@
  * Sets the user-provided is_connected boolean flag to true on success (rc == 0).
  * 
  * @param mosq Active Mosquitto client instance.
- * @param userdata Pointer to the user-supplied application state (bool* is_connected).
+ * @param userdata Pointer to the shared atomic connection flag.
  * @param rc Connect return code (0 indicates connection accepted).
  */
 void on_connect(struct mosquitto *mosq, void *userdata, int rc);
@@ -22,18 +22,28 @@ void on_connect(struct mosquitto *mosq, void *userdata, int rc);
  * Resets the user-provided is_connected boolean flag to false.
  * 
  * @param mosq Active Mosquitto client instance.
- * @param userdata Pointer to the user-supplied application state (bool* is_connected).
+ * @param userdata Pointer to the shared atomic connection flag.
  * @param rc Disconnect reason code.
  */
 void on_disconnect(struct mosquitto *mosq, void *userdata, int rc);
 
 /**
- * @brief Reads a pending batch from local storage and publishes it via MQTT.
- * 
- * Retrieves up to max_chunk_size records via get_data_to_publish() and publishes them to the
- * "vehicle/telemetry" topic with QoS 1. On successful transmission, calls remove_sent_data()
- * to delete the transmitted batch from local disk.
- * 
+ * @brief Handles PUBACKs for tracked QoS 1 telemetry batches.
+ *
+ * Uses the MQTT message ID to find the batch and attempt to delete its records from SQLite.
+ *
+ * @param mosq Active Mosquitto client instance.
+ * @param userdata User data supplied to Mosquitto.
+ * @param mid MQTT message ID of the acknowledged publication.
+ */
+void on_publish(struct mosquitto *mosq, void *userdata, int mid);
+
+/**
+ * @brief Publishes the next telemetry batch with QoS 1.
+ *
+ * Allows one pending batch at a time. Its records are eligible for deletion after PUBACK.
+ * If deletion failed, retries it before selecting more records from SQLite.
+ *
  * @param mosq Active Mosquitto client instance.
  * @param max_chunk_size Maximum number of records to retrieve in the batch (defaults to 100).
  */

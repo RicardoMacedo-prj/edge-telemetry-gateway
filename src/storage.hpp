@@ -3,6 +3,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unordered_map>
 #include "gatewayConfig.hpp"
 
 /**
@@ -18,12 +19,13 @@ struct TelemetryRecord
 };
 
 /**
- * @brief Holds a batch of telemetry records and the count of items to publish.
+ * @brief Holds the telemetry records in a batch and its first and last record IDs.
  */
 struct DataToPublish
 {
     std::vector<TelemetryRecord> data;
-    int counter = 0;
+    int first_id = 0;
+    int last_id = 0;
 };
 
 /**
@@ -70,16 +72,18 @@ void read_telemetry_csv();
  * Queries records ordered by ID ascending to prepare an MQTT batch payload.
  * 
  * @param max_chunk_size Maximum number of records to retrieve in the batch (defaults to 100).
- * @return DataToPublish struct containing the vector of records and count.
+ * @return The selected records and, for a non-empty batch, its first and last record IDs.
  */
 DataToPublish get_data_to_publish(int max_chunk_size = 100);
 
 /**
- * @brief Deletes the specified number of sent records from the database.
- * 
- * @param counter Number of transmitted records to remove.
+ * @brief Deletes records in an acknowledged batch's inclusive ID range.
+ *
+ * @param first_id ID of the first record in the batch.
+ * @param last_id ID of the last record in the batch.
+ * @return True if the DELETE completed successfully, including when no matching rows remain.
  */
-void remove_sent_data(int counter);
+bool remove_sent_data(int first_id, int last_id);
 
 /**
  * @brief Queries the highest existing record ID in the database.

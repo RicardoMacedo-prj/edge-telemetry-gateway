@@ -85,11 +85,12 @@ int main()
     }
 
     // Connection state flag shared with Mosquitto callbacks
-    bool is_connected = false;
+    std::atomic<bool> is_connected = false;
 
-    // Register connection and disconnection callbacks
+    // Register callbacks for connection, disconnection, and publish acknowledgements.
     mosquitto_connect_callback_set(mosq, on_connect);
     mosquitto_disconnect_callback_set(mosq, on_disconnect);
+    mosquitto_publish_callback_set(mosq, on_publish);
     mosquitto_user_data_set(mosq, &is_connected); 
     
     // Start background network loop thread to handle keepalives and QoS ACKs
@@ -117,13 +118,12 @@ int main()
     // Close the UDP socket
     close(sock);
 
-    // Close database connection
-    close_storage();
-
-    // Clean up Mosquitto client and library resources
+    // Stop the MQTT network loop before closing SQLite because on_publish uses the database.
     mosquitto_loop_stop(mosq, true);
     mosquitto_destroy(mosq);
     mosquitto_lib_cleanup();
+
+    close_storage();
 
     return 0;
 }

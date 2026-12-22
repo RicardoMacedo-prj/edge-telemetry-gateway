@@ -1,9 +1,18 @@
 #include "mqtt_client.hpp"
+#include <atomic>
 #include <iostream>
 #include <string>
 #include <mosquitto.h>
+#include <mutex>
 #include "storage.hpp"
 #include "nlohmann/json.hpp"
+
+
+// Maps the pending MQTT message ID to the first and last SQLite record IDs in that batch.
+std::unordered_map<int, std::pair<int, int>> batch_ids;
+std::mutex batch_mutex;
+// True when the pending batch has a PUBACK and still needs SQLite cleanup.
+bool puback_received = false;
 
 /**
  * @brief Callback triggered when broker acknowledges connection.
@@ -13,7 +22,7 @@ void on_connect(struct mosquitto * /*mosq*/, void *userdata, int rc)
     // rc == 0 indicates successful MQTT connection acceptance
     if (rc == 0)
     {
-        bool *is_connected = static_cast<bool *>(userdata);
+        auto *is_connected = static_cast<std::atomic<bool> *>(userdata);
         *is_connected = true;
         std::cout << "[Gateway] Connected to the MQTT broker." << std::endl;
     }
@@ -28,23 +37,70 @@ void on_connect(struct mosquitto * /*mosq*/, void *userdata, int rc)
  */
 void on_disconnect(struct mosquitto * /*mosq*/, void *userdata, int /*rc*/)
 {
-    bool *is_connected = static_cast<bool *>(userdata);
+    auto *is_connected = static_cast<std::atomic<bool> *>(userdata);
     *is_connected = false;
     std::cout << "[Gateway] Disconnected from the MQTT broker." << std::endl;
 }
 
 /**
- * @brief Publishes buffered telemetry records to the MQTT broker in batches.
- *
- * Reads up to max_chunk_size from telemetry.csv and transmits them in a single MQTT payload
- * with QoS 1. Upon successful publication, removes the transmitted records from the file
- * to prevent duplicate sends and free storage space.
+ * @brief Attempts to delete the SQLite records for the acknowledged telemetry batch.
+ */
+void on_publish(struct mosquitto * /*mosq*/, void *userdata, int mid)
+{
+    int first_id = 0;
+    int last_id = 0;
+
+    std::lock_guard<std::mutex> lock(batch_mutex);
+    auto it = batch_ids.find(mid);
+
+    if (it != batch_ids.end())
+    {
+        first_id = it->second.first;
+        last_id = it->second.second;
+        puback_received = true;
+    }
+    else
+    {
+        return;
+    }
+
+    if (remove_sent_data(first_id, last_id))
+    {
+        batch_ids.erase(mid);
+        puback_received = false;
+    }
+}
+
+/**
+ * @brief Publishes the next telemetry batch once the previous batch has been deleted from SQLite.
  *
  * @param mosq Active Mosquitto client instance.
  * @param max_chunk_size Maximum number of records to retrieve in the batch.
  */
 void send_telemetry(struct mosquitto *mosq, int max_chunk_size)
 {
+    // Keep the callback from looking up the message ID before the batch is registered.
+    std::lock_guard<std::mutex> lock(batch_mutex);
+
+    if (!batch_ids.empty())
+    {
+        // Still waiting for the current batch's PUBACK.
+        if (!puback_received)
+        {
+            return;
+        }
+
+        // The broker already acknowledged this batch. Retry the failed SQLite deletion.
+        auto it = batch_ids.begin();
+        if (!remove_sent_data(it->second.first, it->second.second))
+        {
+            return;
+        }
+
+        batch_ids.erase(it);
+        puback_received = false;
+    }
+
     auto result = get_data_to_publish(max_chunk_size);
 
     if (result.data.empty())
@@ -68,7 +124,8 @@ void send_telemetry(struct mosquitto *mosq, int max_chunk_size)
 
     std::string payload = records.dump();
     
-    int rc = mosquitto_publish(mosq, nullptr, "vehicle/telemetry", payload.length(), payload.c_str(), 1, false);
+    int mid = 0;
+    int rc = mosquitto_publish(mosq, &mid, "vehicle/telemetry", payload.length(), payload.c_str(), 1, false);
 
     if (rc != MOSQ_ERR_SUCCESS)
     {
@@ -76,7 +133,7 @@ void send_telemetry(struct mosquitto *mosq, int max_chunk_size)
     }
     else
     {
-        remove_sent_data(result.counter);
+        batch_ids[mid] = {result.first_id, result.last_id};
     }
 
 }

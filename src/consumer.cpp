@@ -5,7 +5,7 @@
 #include "mqtt_client.hpp"
 #include "storage.hpp"
 
-void CanProcessorLoop(mosquitto* mosq, bool& is_connected, ThreadSafeQueue& queue, 
+void CanProcessorLoop(mosquitto* mosq, std::atomic<bool>& is_connected, ThreadSafeQueue& queue,
                     GatewayConfig config, std::atomic<bool>& running)
 {
     // Buffer to hold incoming 8-byte CAN frame

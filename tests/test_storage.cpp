@@ -1,5 +1,4 @@
 #include <cassert>
-#include <string>
 #include "storage.hpp"
 
 
@@ -20,7 +19,9 @@ void test_fifo_eviction()
 
     // Verify oldest ID 1 was evicted and remaining are 2, 3, 4
     auto result = get_data_to_publish(10);
-    assert(result.counter == 3);
+    assert(result.data.size() == 3);
+    assert(result.first_id == 2);
+    assert(result.last_id == 4);
     assert(result.data[0].id == 2);
     assert(result.data[1].id == 3);
     assert(result.data[2].id == 4);
@@ -41,15 +42,18 @@ void test_chunk_publish_and_remove()
 
     // Retrieve chunk of 3 records
     auto result = get_data_to_publish(3);
-    assert(result.counter == 3);
+    assert(result.data.size() == 3);
+    assert(result.first_id == 1);
+    assert(result.last_id == 3);
 
     // Remove the 3 sent records
-    remove_sent_data(result.counter);
+    const bool removed = remove_sent_data(result.first_id, result.last_id);
+    assert(removed);
     assert(count_csv_records() == 2);
 
     // Remaining records must be 4 and 5
     auto remaining_result = get_data_to_publish(10);
-    assert(remaining_result.counter == 2);
+    assert(remaining_result.data.size() == 2);
     assert(remaining_result.data[0].id == 4);
     assert(remaining_result.data[1].id == 5);
 
@@ -58,8 +62,10 @@ void test_chunk_publish_and_remove()
 
 int main()
 {
+    init_storage(":memory:");
     test_fifo_eviction();
     test_chunk_publish_and_remove();
+    close_storage();
 
     return 0;
 }

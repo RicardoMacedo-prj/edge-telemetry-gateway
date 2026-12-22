@@ -18,5 +18,5 @@
  * @param config Runtime configuration parameters.
  * @param running Atomic flag controlling execution lifecycle.
  */
-void CanProcessorLoop(mosquitto* mosq, bool& is_connected, ThreadSafeQueue& queue, 
+void CanProcessorLoop(mosquitto* mosq, std::atomic<bool>& is_connected, ThreadSafeQueue& queue,
                     GatewayConfig config, std::atomic<bool>& running);
