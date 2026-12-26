@@ -15,19 +15,12 @@ def visualInfo(records, userdata):
     updated = {}
 
     for record in records:
-        rpm = record["rpm"]
-        speed = record["speed"]
-        coolantTemp = record["coolantTemp"]
-
-        if rpm is not None and rpm != 0:
-            updated["rpm"] = record
-        if speed is not None and rpm == 0 and coolantTemp == 0:
-            updated["speed"] = record
-        if coolantTemp is not None and coolantTemp != 0:
-            updated["coolantTemp"] = record
+        metric = record.get("metric")
+        if metric in userdata["latest"] and record.get("value") is not None:
+            updated[metric] = record
 
     for metric, record in updated.items():
-        userdata["latest"][metric] = record[metric]
+        userdata["latest"][metric] = record["value"]
 
     alert = userdata["alert"]
     if alert is not None:
@@ -36,7 +29,7 @@ def visualInfo(records, userdata):
         if (
             reading is not None
             and reading.get("timestamp", 0) >= alert.get("timestamp", 0)
-            and reading[metric] <= alert["threshold"]
+            and reading["value"] <= alert["threshold"]
         ):
             userdata["alert"] = None
 

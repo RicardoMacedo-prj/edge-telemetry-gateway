@@ -27,9 +27,8 @@ void init_storage(const std::string& file)
         "CREATE TABLE IF NOT EXISTS telemetry ("
         "    id INTEGER PRIMARY KEY,"
         "    timestamp INTEGER NOT NULL,"
-        "    rpm REAL NOT NULL,"
-        "    speed REAL NOT NULL,"
-        "    coolant_temp REAL NOT NULL"
+        "    metric TEXT NOT NULL,"
+        "    value REAL NOT NULL"
         ");"
         "PRAGMA journal_mode=WAL;";
 
@@ -81,7 +80,7 @@ int count_csv_records()
 /**
  * @brief Inserts a telemetry record into the database table, enforcing a FIFO limit.
  */
-bool save_telemetry_csv(int id, long long timestamp, double rpm, double speed, double coolantTemp, int max_storage_records)
+bool save_telemetry_csv(int id, long long timestamp, std::string metric, double value, int max_storage_records)
 {
     init_storage();
 
@@ -109,8 +108,8 @@ bool save_telemetry_csv(int id, long long timestamp, double rpm, double speed, d
     }
 
     const char* sqlAdd =
-    "INSERT INTO telemetry (id, timestamp, rpm, speed, coolant_temp) " 
-    "VALUES (?, ?, ?, ?, ?);";
+    "INSERT INTO telemetry (id, timestamp, metric, value) "
+    "VALUES (?, ?, ?, ?);";
 
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(db, sqlAdd, -1, &stmt, nullptr) != SQLITE_OK)
@@ -121,9 +120,8 @@ bool save_telemetry_csv(int id, long long timestamp, double rpm, double speed, d
 
     sqlite3_bind_int(stmt, 1, id);
     sqlite3_bind_int64(stmt, 2, timestamp);
-    sqlite3_bind_double(stmt, 3, rpm);
-    sqlite3_bind_double(stmt, 4, speed);
-    sqlite3_bind_double(stmt, 5, coolantTemp);
+    sqlite3_bind_text(stmt, 3, metric.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(stmt, 4, value);
 
     int rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
@@ -158,9 +156,8 @@ void read_telemetry_csv()
         std::cout << 
             sqlite3_column_int(stmt, 0) << ", " <<
             sqlite3_column_int64(stmt, 1) << ", " <<
-            sqlite3_column_double(stmt, 2) << ", " <<
-            sqlite3_column_double(stmt, 3) << ", " <<
-            sqlite3_column_double(stmt, 4) << std::endl;
+            sqlite3_column_text(stmt, 2) << ", " <<
+            sqlite3_column_double(stmt, 3) << std::endl;
     }
 
     sqlite3_finalize(stmt);
@@ -174,11 +171,9 @@ DataToPublish get_data_to_publish(int max_chunk_size)
     init_storage();
 
     DataToPublish result;
-    int first_id = 0;
-    int last_id = 0;
 
     const char* sql =
-        "SELECT id, timestamp, rpm, speed, coolant_temp "
+        "SELECT id, timestamp, metric, value "
         "FROM telemetry "
         "ORDER BY id ASC "
         "LIMIT ?";
@@ -198,9 +193,8 @@ DataToPublish get_data_to_publish(int max_chunk_size)
 
         record.id = sqlite3_column_int(stmt, 0);
         record.timestamp = sqlite3_column_int64(stmt, 1);
-        record.rpm = sqlite3_column_double(stmt, 2);
-        record.speed = sqlite3_column_double(stmt, 3);
-        record.coolantTemp = sqlite3_column_double(stmt, 4);
+        record.metric = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        record.value = sqlite3_column_double(stmt, 3);
 
         result.data.push_back(record);
     }

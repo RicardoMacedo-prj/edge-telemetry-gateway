@@ -55,9 +55,9 @@ void send_telemetry(struct mosquitto *mosq, int max_chunk_size = 100);
  * Formats the alert as a JSON message and sends it to the "vehicle/alerts/critical" topic.
  * 
  * @param mosq Active Mosquitto client instance.
- * @param data Sensor value that caused the alert.
+ * @param value Sensor value that caused the alert.
  * @param alert_type Alert identifier (e.g., "HIGH_RPM").
  * @param threshold Limit value that was exceeded.
  * @param timestamp Timestamp in milliseconds when the metric was generated.
  */
-void send_alert_telemetry(struct mosquitto *mosq, double data, std::string alert_type, double threshold, long long timestamp);
+void send_alert_telemetry(struct mosquitto *mosq, double value, std::string alert_type, double threshold, long long timestamp);
