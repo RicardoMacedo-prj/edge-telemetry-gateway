@@ -26,7 +26,7 @@ void CanProcessorLoop(mosquitto* mosq, std::atomic<bool>& is_connected, ThreadSa
         canFrameToProcess = queue.pop(running);
 
         // Decode incoming CAN frame into timestamp, metric value, and PID type
-        auto [timestamp, data, PID] = decode_can(canFrameToProcess);
+        auto [timestamp, value, PID] = decode_can(canFrameToProcess);
 
         // Ignore unrecognized or unsupported sensor PIDs
         if (PID == PID_standart::unknown)
@@ -35,43 +35,44 @@ void CanProcessorLoop(mosquitto* mosq, std::atomic<bool>& is_connected, ThreadSa
         }
 
         // Evaluate edge rules and publish alert if safety threshold was violated
-        auto [is_alert, alert_type, threshold] = check_alert(PID, data);
+        auto [is_alert, alert_type, threshold] = check_alert(PID, value);
         if (is_alert)
         {
-            send_alert_telemetry(mosq, data, alert_type, threshold, timestamp);
+            send_alert_telemetry(mosq, value, alert_type, threshold, timestamp);
         }
 
         bool save_ok = false;
+        std::string metric;
 
-        // Route decoded value into local CSV storage based on PID type
+        // Store the decoded reading in SQLite with the metric name for its PID.
         if (canFrameToProcess.data[1] == static_cast<uint8_t>(PID_standart::rpm))
         {   
+            metric = "rpm";
             save_ok = save_telemetry_csv(
                 max_id += 1,
                 timestamp,
-                data,
-                0.0,
-                0.0,
+                metric,
+                value,
                 config.MAX_STORAGE_RECORDS);
         }
         else if (canFrameToProcess.data[1] == static_cast<uint8_t>(PID_standart::speed))
         {
+            metric = "speed";
             save_ok = save_telemetry_csv(
                 max_id += 1,
                 timestamp,
-                0.0,
-                data,
-                0.0,
+                metric,
+                value,
                 config.MAX_STORAGE_RECORDS);
         }
         else if (canFrameToProcess.data[1] == static_cast<uint8_t>(PID_standart::coolantTemp))
         {
+            metric = "coolantTemp";
             save_ok = save_telemetry_csv(
                 max_id += 1,
                 timestamp,
-                0.0,
-                0.0,
-                data,
+                metric,
+                value,
                 config.MAX_STORAGE_RECORDS);
         }
 

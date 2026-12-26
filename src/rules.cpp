@@ -3,7 +3,7 @@
 /**
  * @brief Checks if a sensor metric exceeds safe operating limits.
  */
-std::tuple<bool, std::string, double> check_alert(PID_standart pid, double data)
+std::tuple<bool, std::string, double> check_alert(PID_standart pid, double value)
 {
     bool is_alert = false;
     std::string alert_type; 
@@ -12,7 +12,7 @@ std::tuple<bool, std::string, double> check_alert(PID_standart pid, double data)
     // Warn if engine RPM exceeds 4000
     if (pid == PID_standart::rpm)
     {
-        if (data > 4000.0)
+        if (value > 4000.0)
         {
             is_alert = true;
             alert_type = "HIGH_RPM";
@@ -22,7 +22,7 @@ std::tuple<bool, std::string, double> check_alert(PID_standart pid, double data)
     // Warn if vehicle speed exceeds 120 km/h
     else if (pid == PID_standart::speed)
     {
-        if (data > 120.0)
+        if (value > 120.0)
         {
             is_alert = true;
             alert_type = "OVERSPEED";
@@ -32,7 +32,7 @@ std::tuple<bool, std::string, double> check_alert(PID_standart pid, double data)
     // Warn if coolant temperature exceeds 100 C
     else if (pid == PID_standart::coolantTemp)
     {
-        if (data > 100.0)
+        if (value > 100.0)
         {
             is_alert = true;
             alert_type = "ENGINE_OVERHEAT";

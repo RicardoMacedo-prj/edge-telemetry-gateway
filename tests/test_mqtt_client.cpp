@@ -104,10 +104,9 @@ void test_telemetry_puback_after_reconnect()
 {
     // Use an in-memory database and an ephemeral loopback port for this test.
     init_storage(":memory:");
-    for (const int id : {4, 7, 9})
-    {
-        check(save_telemetry_csv(id, 1000, 800.0, 10.0, 70.0, 10), "Failed to insert telemetry");
-    }
+    check(save_telemetry_csv(4, 1000, "rpm", 800.0, 10), "Failed to insert RPM");
+    check(save_telemetry_csv(7, 2000, "speed", 0.0, 10), "Failed to insert speed");
+    check(save_telemetry_csv(9, 3000, "coolantTemp", 70.0, 10), "Failed to insert coolant temperature");
 
     const int listener = socket(AF_INET, SOCK_STREAM, 0);
     check(listener >= 0, "Failed to create the test listener");
@@ -139,6 +138,10 @@ void test_telemetry_puback_after_reconnect()
     const auto records = nlohmann::json::parse(first.payload);
     check(records.size() == 2 && records.at(0).at("id") == 4 && records.at(1).at("id") == 7,
           "Unexpected records in the first telemetry batch");
+    check(records.at(0).at("timestamp") == 1000 && records.at(0).at("metric") == "rpm"
+          && records.at(0).at("value") == 800.0, "Unexpected RPM reading");
+    check(records.at(1).at("timestamp") == 2000 && records.at(1).at("metric") == "speed"
+          && records.at(1).at("value") == 0.0, "Zero speed was not preserved in the payload");
     check(count_csv_records() == 3, "Telemetry was deleted before PUBACK");
 
     // The alert PUBACK must leave telemetry pending, even on the next send attempt.
@@ -169,6 +172,8 @@ void test_telemetry_puback_after_reconnect()
     const auto next_records = nlohmann::json::parse(next.payload);
     check(next_records.size() == 1 && next_records.at(0).at("id") == 9,
           "A second telemetry publication was queued before the first PUBACK");
+    check(next_records.at(0).at("timestamp") == 3000 && next_records.at(0).at("metric") == "coolantTemp"
+          && next_records.at(0).at("value") == 70.0, "Unexpected coolant temperature reading");
     acknowledge_publish(peer, client, next.mid);
     check(count_csv_records() == 0, "The next batch was not cleared after PUBACK");
 

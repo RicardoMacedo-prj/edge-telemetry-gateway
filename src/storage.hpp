@@ -13,9 +13,8 @@ struct TelemetryRecord
 {
     int id;
     long long timestamp;
-    double rpm;
-    double speed;
-    double coolantTemp;
+    std::string metric;
+    double value;
 };
 
 /**
@@ -48,18 +47,16 @@ int count_csv_records();
 /**
  * @brief Inserts a telemetry record into the database, enforcing a FIFO limit.
  * 
- * If the current record count exceeds max_storage_records, the oldest record
- * is evicted using an atomic SQL DELETE before inserting the new record.
+ * If the buffer is full, the oldest record is removed before insertion.
  * 
  * @param id Unique record identifier.
  * @param timestamp Timestamp in milliseconds since Unix epoch.
- * @param rpm Engine RPM metric.
- * @param speed Vehicle speed metric (km/h).
- * @param coolantTemp Engine coolant temperature (Celsius).
+ * @param metric Sensor name ("rpm", "speed", or "coolantTemp").
+ * @param value Reading in RPM, km/h, or degrees Celsius, respectively.
  * @param max_storage_records Maximum capacity of the local buffer before FIFO eviction.
  * @return true if write succeeded, false otherwise.
  */
-bool save_telemetry_csv(int id, long long timestamp, double rpm, double speed, double coolantTemp, int max_storage_records);
+bool save_telemetry_csv(int id, long long timestamp, std::string metric, double value, int max_storage_records);
 
 /**
  * @brief Reads and prints all stored telemetry records to standard output.

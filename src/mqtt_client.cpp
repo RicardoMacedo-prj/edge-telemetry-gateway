@@ -45,7 +45,7 @@ void on_disconnect(struct mosquitto * /*mosq*/, void *userdata, int /*rc*/)
 /**
  * @brief Attempts to delete the SQLite records for the acknowledged telemetry batch.
  */
-void on_publish(struct mosquitto * /*mosq*/, void *userdata, int mid)
+void on_publish(struct mosquitto * /*mosq*/, void * /*userdata*/, int mid)
 {
     int first_id = 0;
     int last_id = 0;
@@ -116,9 +116,8 @@ void send_telemetry(struct mosquitto *mosq, int max_chunk_size)
         records.push_back({
             {"id", record.id},
             {"timestamp", record.timestamp},
-            {"rpm", record.rpm},
-            {"speed", record.speed},
-            {"coolantTemp", record.coolantTemp}
+            {"metric", record.metric},
+            {"value", record.value}
         });
     }
 
@@ -141,12 +140,12 @@ void send_telemetry(struct mosquitto *mosq, int max_chunk_size)
 /**
  * @brief Publishes an alert payload to the MQTT broker.
  */
-void send_alert_telemetry(struct mosquitto *mosq, double data, std::string alert_type, double threshold, long long timestamp)
+void send_alert_telemetry(struct mosquitto *mosq, double value, std::string alert_type, double threshold, long long timestamp)
 {
     using json = nlohmann::json;
     json alertRecord = {
         {"alert", alert_type},
-        {"value", data},
+        {"value", value},
         {"threshold", threshold},
         {"timestamp", timestamp}
     };
